@@ -1,0 +1,20 @@
+# Terraform working directories
+**/.terraform/*
+
+# Terraform state
+*.tfstate
+*.tfstate.*
+
+# Variable files
+*.tfvars
+*.tfvars.json
+!terraform.tfvars.example
+
+# Generated plans
+*.tfplan
+plan.json
+plan*.json
+
+# Crash logs
+crash.log
+crash.*.log
