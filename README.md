@@ -52,6 +52,29 @@ before planning. Use `terraform.tfvars.example` as a template and do not commit
 the populated file or Terraform state. Set `create_vm = true` only for a
 temporary test window; compute incurs charges while running.
 
+Terraform must authenticate as the dedicated service principal, not your
+personal Azure CLI user. From the repository root, run
+`.\login-spn.ps1`. It prompts for the service principal's application/client
+ID, tenant ID, subscription ID, and client secret, then logs Azure CLI in as
+that service principal and verifies the active identity and subscription.
+Enter the same subscription ID configured in
+`environments/test/terraform.tfvars`. The provider uses the verified Azure CLI
+session; do not run Terraform after switching the CLI to a different identity.
+
+The helper clears `ARM_*` authentication variables from the current terminal
+so they cannot override the CLI identity. Azure CLI requires the client secret
+as a process argument during login. The helper hides it from terminal echo and
+does not save it, but run it only on a trusted machine and not where other
+users can inspect process arguments. Never put the secret in `.env`,
+`terraform.tfvars`, or source control. The SPN must have the required access
+to the selected subscription.
+
+`IAC_PRINCIPAL_IDS` in the drift-monitoring app should contain the service
+principal's **object ID**. Terraform's `ARM_CLIENT_ID` is the service
+principal's **application/client ID**; these are different IDs. Azure CLI
+keeps its login session, but rerun the helper whenever you want to ensure the
+active identity is this service principal.
+
 The environment uses local state, which is excluded from version control.
 Preserve and back up the state securely; losing it can leave Terraform unable
 to manage existing resources correctly.
