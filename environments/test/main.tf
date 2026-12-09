@@ -28,7 +28,7 @@ resource "azurerm_network_security_group" "app" {
   # Deliberately simple rule that can be edited in the Portal to test drift.
   security_rule {
     name                       = "allow-test-https-outbound"
-    priority                   = 112
+    priority                   = 110
     direction                  = "Outbound"
     access                     = "Allow"
     protocol                   = "Tcp"
