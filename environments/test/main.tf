@@ -28,21 +28,20 @@ resource "azurerm_network_security_group" "app" {
   # Deliberately simple rule that can be edited in the Portal to test drift.
   security_rule {
     name                       = "allow-test-https-outbound"
-    priority                   = 100
+    priority                   = 200
     direction                  = "Outbound"
     access                     = "Allow"
     protocol                   = "Tcp"
-    source_port_range          = "*"
+    source_port_range          = "80"
     destination_port_range     = "443"
     source_address_prefix      = "*"
     destination_address_prefix = "Internet"
   }
-
   security_rule {
     name                       = "allow-vnet-https-inbound"
-    priority                   = 200
+    priority                   = 100
     direction                  = "Inbound"
-    access                     = "Allow"
+    access                     = "Deny"
     protocol                   = "Tcp"
     source_port_range          = "*"
     destination_port_range     = "443"
