@@ -39,12 +39,12 @@ not create a public IP, Bastion, NAT Gateway, or Load Balancer.
 
 ## Terraform workflow
 
-Run these commands from the repository root:
+Run Terraform through the PowerShell wrapper from the repository root:
 
-```shell
-terraform -chdir=environments/test init
-terraform -chdir=environments/test plan
-terraform -chdir=environments/test apply
+```powershell
+.\terraform-test.ps1 init
+.\terraform-test.ps1 plan
+.\terraform-test.ps1 apply
 ```
 
 Set `subscription_id` in a local `environments/test/terraform.tfvars` file
@@ -53,28 +53,41 @@ the populated file or Terraform state. Set `create_vm = true` only for a
 temporary test window; compute incurs charges while running.
 
 Terraform authenticates as a dedicated service principal, not your personal
-Azure CLI user. From the repository root, run `.\setup-terraform-sp-auth.ps1`
-once. Enter the service principal's application/client ID, tenant ID, and
-client secret when prompted. The secret is saved encrypted with Windows DPAPI
-for your Windows user under `%LOCALAPPDATA%`; it is not written to this
-repository. Do not share the secret or copy the encrypted file to another
-account or machine. Anyone running processes as your Windows user can
-potentially use the credential while it is loaded.
+Azure CLI user. The service principal must already exist and have permission
+to manage the resources in the selected subscription. For this configuration,
+grant it the minimum Azure RBAC role and scope needed; creating the resource
+group requires permission at the subscription scope.
 
-Run Terraform through `.\terraform-test.ps1`, for example:
+For initial setup or credential rotation, run
+`.\setup-terraform-sp-auth.ps1` from the repository root. Enter the
+service principal's **application/client ID**, **directory/tenant ID**, and
+client secret when prompted. The tenant ID identifies the Microsoft Entra
+directory; it is not the subscription ID. To create or rotate a client secret,
+use the app registration's **Certificates & secrets** page and copy the secret
+value when it is created; Azure does not show it again later.
+
+The script saves the client ID and tenant ID, and encrypts the secret with
+Windows DPAPI for your Windows user under `%LOCALAPPDATA%`. The credential
+files are outside this repository and are not portable to another Windows
+user or machine. Do not share or commit them. Anyone running processes as your
+Windows user may be able to use the credential.
+
+If PowerShell blocks the scripts because of the execution policy, you can
+allow them for the current PowerShell process only:
 
 ```powershell
-.\terraform-test.ps1 init
-.\terraform-test.ps1 plan
-.\terraform-test.ps1 apply
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
 ```
 
-The wrapper decrypts the secret for the duration of each Terraform command,
-passes it through environment variables, and clears those variables when the
-command exits. It does not run `az login` or prompt for credentials on each
-Terraform command. The service principal must have the required access to the
-subscription in `terraform.tfvars`. Re-run
-`.\setup-terraform-sp-auth.ps1` if the secret expires or is rotated.
+This setting is not persistent and must be repeated in a new terminal. If
+Group Policy overrides it, ask your administrator to authorize script
+execution rather than attempting to override the policy.
+
+The `terraform-test.ps1` wrapper decrypts the secret for the duration of each
+Terraform command, passes it through environment variables, and clears those
+variables when the command exits. It does not run `az login` or prompt for
+credentials each time. Re-run `.\setup-terraform-sp-auth.ps1` if the secret
+expires or is rotated.
 
 `IAC_PRINCIPAL_IDS` in the drift-monitoring app should contain the service
 principal's **object ID**. Terraform authentication uses the service
