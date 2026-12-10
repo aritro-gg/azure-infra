@@ -52,28 +52,37 @@ before planning. Use `terraform.tfvars.example` as a template and do not commit
 the populated file or Terraform state. Set `create_vm = true` only for a
 temporary test window; compute incurs charges while running.
 
-Terraform must authenticate as the dedicated service principal, not your
-personal Azure CLI user. From the repository root, run
-`.\login-spn.ps1`. It prompts for the service principal's application/client
-ID, tenant ID, subscription ID, and client secret, then logs Azure CLI in as
-that service principal and verifies the active identity and subscription.
-Enter the same subscription ID configured in
-`environments/test/terraform.tfvars`. The provider uses the verified Azure CLI
-session; do not run Terraform after switching the CLI to a different identity.
+Terraform authenticates as a dedicated service principal, not your personal
+Azure CLI user. From the repository root, run `.\setup-terraform-sp-auth.ps1`
+once. Enter the service principal's application/client ID, tenant ID, and
+client secret when prompted. The secret is saved encrypted with Windows DPAPI
+for your Windows user under `%LOCALAPPDATA%`; it is not written to this
+repository. Do not share the secret or copy the encrypted file to another
+account or machine. Anyone running processes as your Windows user can
+potentially use the credential while it is loaded.
 
-The helper clears `ARM_*` authentication variables from the current terminal
-so they cannot override the CLI identity. Azure CLI requires the client secret
-as a process argument during login. The helper hides it from terminal echo and
-does not save it, but run it only on a trusted machine and not where other
-users can inspect process arguments. Never put the secret in `.env`,
-`terraform.tfvars`, or source control. The SPN must have the required access
-to the selected subscription.
+Run Terraform through `.\terraform-test.ps1`, for example:
+
+```powershell
+.\terraform-test.ps1 init
+.\terraform-test.ps1 plan
+.\terraform-test.ps1 apply
+```
+
+The wrapper decrypts the secret for the duration of each Terraform command,
+passes it through environment variables, and clears those variables when the
+command exits. It does not run `az login` or prompt for credentials on each
+Terraform command. The service principal must have the required access to the
+subscription in `terraform.tfvars`. Re-run
+`.\setup-terraform-sp-auth.ps1` if the secret expires or is rotated.
 
 `IAC_PRINCIPAL_IDS` in the drift-monitoring app should contain the service
-principal's **object ID**. Terraform's `ARM_CLIENT_ID` is the service
-principal's **application/client ID**; these are different IDs. Azure CLI
-keeps its login session, but rerun the helper whenever you want to ensure the
-active identity is this service principal.
+principal's **object ID**. Terraform authentication uses the service
+principal's **application/client ID**; these are different IDs. Keep this
+dedicated identity separate from your personal Portal login.
+
+`.\login-spn.ps1` remains available for an interactive Azure CLI login, but
+the Terraform provider is configured not to use Azure CLI authentication.
 
 The environment uses local state, which is excluded from version control.
 Preserve and back up the state securely; losing it can leave Terraform unable
