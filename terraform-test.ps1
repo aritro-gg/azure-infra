@@ -17,10 +17,19 @@ $config = Get-Content -Path $configPath -Raw | ConvertFrom-Json
 $encryptedSecret = (Get-Content -Path $secretPath -Raw).Trim()
 $secureSecret = ConvertTo-SecureString -String $encryptedSecret
 $secretPointer = [IntPtr]::Zero
+$windowsPasswordPointer = [IntPtr]::Zero
 $clientSecret = $null
-$names = @("ARM_CLIENT_ID", "ARM_CLIENT_SECRET", "ARM_TENANT_ID", "ARM_USE_CLI")
+$windowsSecurePassword = $null
+$names = @(
+    "ARM_CLIENT_ID",
+    "ARM_CLIENT_SECRET",
+    "ARM_TENANT_ID",
+    "ARM_USE_CLI",
+    "TF_VAR_windows_admin_password"
+)
 $previousValues = @{}
 $terraformExitCode = 1
+$previousLocation = Get-Location
 
 try {
     $secretPointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secureSecret)
@@ -35,11 +44,27 @@ try {
     $env:ARM_TENANT_ID = $config.tenant_id
     $env:ARM_USE_CLI = "false"
 
-    $terraformArguments = @("-chdir=environments\test") + $args
+    Set-Location $PSScriptRoot
+
+    $terraformArguments = @($args)
+    if ($args[0] -in @("plan", "apply")) {
+        if ([string]::IsNullOrWhiteSpace($env:TF_VAR_windows_admin_password)) {
+            $windowsSecurePassword = Read-Host "Windows VM administrator password" -AsSecureString
+            if ($windowsSecurePassword.Length -eq 0) {
+                throw "The Windows VM administrator password cannot be empty."
+            }
+
+            $windowsPasswordPointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($windowsSecurePassword)
+            $env:TF_VAR_windows_admin_password = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($windowsPasswordPointer)
+        }
+
+    }
+
     & terraform @terraformArguments
     $terraformExitCode = $LASTEXITCODE
 }
 finally {
+    Set-Location $previousLocation
     foreach ($name in $names) {
         if ($null -eq $previousValues[$name]) {
             Remove-Item "Env:$name" -ErrorAction SilentlyContinue
@@ -51,8 +76,14 @@ finally {
     if ($secretPointer -ne [IntPtr]::Zero) {
         [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($secretPointer)
     }
+    if ($windowsPasswordPointer -ne [IntPtr]::Zero) {
+        [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($windowsPasswordPointer)
+    }
     $clientSecret = $null
     $secureSecret.Dispose()
+    if ($null -ne $windowsSecurePassword) {
+        $windowsSecurePassword.Dispose()
+    }
 }
 
 exit $terraformExitCode
