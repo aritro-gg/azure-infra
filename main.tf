@@ -88,7 +88,7 @@ module "linux_vm" {
   public_ip_id        = module.public_ip.id
   size                = var.vm_size
   admin_username      = var.admin_username
-  ssh_public_key      = file(pathexpand(var.ssh_public_key_path))
+  admin_password      = var.linux_admin_password
   os_disk_size_gb     = 30
   tags                = merge(local.tags, { purpose = "temporary-clickops-test" })
 }

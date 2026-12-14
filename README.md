@@ -18,49 +18,46 @@ manages these resources:
 | Network security group | `cbpoc-nsg-app`, associated with the subnet |
 | NSG rules | Inbound SSH from `admin_source_cidr`; deny inbound TCP/443 from `VirtualNetwork`; allow outbound TCP/443 to `Internet` |
 | Public IP | Static Standard IP `cbpoc-pip-linux`, attached to the Linux VM |
-| Linux VM and NIC | `cbpoc-linux`, `Standard_B1s`, Ubuntu 22.04 LTS Gen2, 30 GiB Standard_LRS OS disk |
-| Windows VM and NIC | `cbpoc-win`, `Standard_B2s`, Windows Server 2022 Azure Edition, 128 GiB Standard_LRS OS disk |
+| Linux VM and NIC | `cbpoc-linux`, `Standard_B2as_v2`, Ubuntu 22.04 LTS Gen2, 30 GiB Standard_LRS OS disk |
+| Windows VM and NIC | `cbpoc-win`, `Standard_B2as_v2`, Windows Server 2022 Azure Edition, 128 GiB Standard_LRS OS disk |
 | Storage account | Standard, LRS, TLS 1.2 minimum, private nested items; its name is derived from the prefix and subscription ID |
 
 The storage module creates only the account by default; optional private blob
 containers can be configured with `storage_containers`. The Windows VM has no
-public IP. The Linux VM's public IP is protected by the NSG; the default
-`admin_source_cidr` is `127.0.0.1/32`, so replace it with your trusted public
-IP/CIDR in `terraform.tfvars` if you need SSH access. Do not use `0.0.0.0/0`
-for SSH.
+public IP. The Linux VM accepts password-based SSH login, and its public IP is
+protected by the NSG. The default `admin_source_cidr` is `127.0.0.1/32`, so
+replace it with your trusted public IP/CIDR in `terraform.tfvars` if you need
+remote SSH access. Do not use `0.0.0.0/0` for SSH.
 
-Against the currently recorded state, the validated plan adds six Terraform
-resources (the two VMs and NICs, the public IP, and the storage account), updates
-the existing NSG in place to add the SSH rule, and destroys nothing. The
-resource group, VNet, subnet, NSG, and subnet association are retained and
-moved to their module addresses.
+The validated plan against the current state creates only the two VMs. Their
+NICs, public IP, storage account, resource group, and network resources are
+already present; the plan changes or destroys none of them.
 
 Both VMs, the public IP, and storage incur Azure charges. VM availability,
-quota, and the subscription's policies can also affect deployment. The
-Windows administrator password is sensitive but is still stored in Terraform
+quota, and the subscription's policies can also affect deployment. The VM
+administrator passwords are sensitive but are still stored in Terraform
 state; protect and back up the state securely.
 
 ## Configure and deploy
 
 1. Copy `terraform.tfvars.example` to `terraform.tfvars` in the repository
-   root. Set `subscription_id` and the path to an existing SSH public key.
-   The example's loopback-only `admin_source_cidr` is safe but won't allow
-   remote SSH; replace it with your trusted public IP/CIDR if needed. If you
-   don't already have a key, create one in PowerShell:
-
-   ```powershell
-   New-Item -ItemType Directory -Force "$HOME\.ssh" | Out-Null
-   ssh-keygen -t ed25519 -f "$HOME\.ssh\azure-infra" -C "azure-infra"
-   ```
-
-   Then set `ssh_public_key_path = "~/.ssh/azure-infra.pub"`. If the generated
-   storage account name is already taken, set a globally unique
-   `storage_account_name` (3-24 lowercase letters or digits).
+   root. Set `subscription_id`. The example's loopback-only
+   `admin_source_cidr` is safe but won't allow remote SSH; replace it with your
+   trusted public IP/CIDR if needed. If the generated storage account name is
+   already taken, set a globally unique `storage_account_name` (3-24 lowercase
+   letters or digits).
 2. Set up the Terraform service principal once with
    `.\setup-terraform-sp-auth.ps1`. It must have permission to manage these
    resources, including permission to create the resource group at the
    subscription scope.
-3. Run these commands from the repository root:
+3. If PowerShell blocks scripts because of its execution policy, allow them
+   for the current terminal session only:
+
+   ```powershell
+   Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+   ```
+
+   Then run these commands from the repository root:
 
    ```powershell
    .\terraform-test.ps1 init
@@ -68,11 +65,12 @@ state; protect and back up the state securely.
    .\terraform-test.ps1 apply
    ```
 
-   The wrapper prompts securely for a Windows VM administrator password when
-   `TF_VAR_windows_admin_password` is not already set. The password must be at
-   least 12 characters and include at least three character types. It is not
-   saved by the wrapper. You can also set that environment variable yourself
-   for non-interactive use.
+   For `plan` and `apply`, the wrapper securely prompts for Linux and Windows
+   VM administrator passwords if `TF_VAR_linux_admin_password` or
+   `TF_VAR_windows_admin_password` are not already set. Each password must be
+   at least 12 characters and include at least three character types. The
+   wrapper clears these environment variables after Terraform exits. You can
+   also set either variable yourself for non-interactive use.
 
 The local backend stores state in the repository-root `terraform.tfstate`.
 The original state was migrated there from the old environment folder, and

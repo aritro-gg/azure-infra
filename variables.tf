@@ -28,7 +28,7 @@ variable "prefix" {
 variable "vm_size" {
   description = "Azure size for the Linux VM."
   type        = string
-  default     = "Standard_B1s"
+  default     = "Standard_B2as_v2"
 }
 
 variable "admin_username" {
@@ -37,14 +37,19 @@ variable "admin_username" {
   default     = "labadmin"
 }
 
-variable "ssh_public_key_path" {
-  description = "Path to an existing SSH public key."
+variable "linux_admin_password" {
+  description = "Linux VM administrator password; provided securely by terraform-test.ps1 or TF_VAR_linux_admin_password."
   type        = string
-  default     = "~/.ssh/id_rsa.pub"
+  sensitive   = true
 
   validation {
-    condition     = fileexists(pathexpand(var.ssh_public_key_path))
-    error_message = "ssh_public_key_path must point to an existing SSH public key file."
+    condition = length(var.linux_admin_password) >= 12 && length(compact([
+      can(regex("[a-z]", var.linux_admin_password)) ? "lower" : "",
+      can(regex("[A-Z]", var.linux_admin_password)) ? "upper" : "",
+      can(regex("[0-9]", var.linux_admin_password)) ? "digit" : "",
+      can(regex("[^A-Za-z0-9]", var.linux_admin_password)) ? "symbol" : ""
+    ])) >= 3
+    error_message = "The Linux administrator password must be at least 12 characters and use at least three character types."
   }
 }
 
@@ -62,7 +67,7 @@ variable "admin_source_cidr" {
 variable "windows_vm_size" {
   description = "Azure size for the Windows VM."
   type        = string
-  default     = "Standard_B2s"
+  default     = "Standard_B2as_v2"
 }
 
 variable "windows_admin_username" {

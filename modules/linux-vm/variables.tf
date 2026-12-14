@@ -36,9 +36,10 @@ variable "admin_username" {
   default     = "azureadmin"
 }
 
-variable "ssh_public_key" {
-  description = "SSH public key text for login."
+variable "admin_password" {
+  description = "Local administrator password for password-based SSH login."
   type        = string
+  sensitive   = true
 }
 
 variable "image" {
