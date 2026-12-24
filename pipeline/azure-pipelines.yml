@@ -24,19 +24,17 @@ pool:
   vmImage: ubuntu-latest
 
 variables:
-  # Add once in Pipelines -> Edit -> Variables:
-  #   backend_storage_account_name
-  #   linux_admin_password (secret)
-  #   windows_admin_password (secret)
+  # Add ONLY these 2 secret variables once in Pipelines -> Edit -> Variables:
+  #   linux_admin_password
+  #   windows_admin_password
   - name: azureServiceConnection
     value: azure-spn-connection
   - name: terraformVersion
     value: 1.15.7
-  # Override in Pipelines -> Edit -> Variables if your state resource group differs.
   - name: backend_resource_group_name
-    value: tfstate-rg
+    value: cbpoc-tfstate-rg
   - name: backend_storage_account_name
-    value: ''
+    value: cbpoctfstate7a9c0610
   - name: backend_container_name
     value: tfstate
   - name: backend_key
