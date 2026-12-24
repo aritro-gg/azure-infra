@@ -24,17 +24,19 @@ pool:
   vmImage: ubuntu-latest
 
 variables:
-  # Add ONLY these 2 secret variables once in Pipelines -> Edit -> Variables:
-  #   linux_admin_password
-  #   windows_admin_password
+  # Add once in Pipelines -> Edit -> Variables:
+  #   backend_storage_account_name
+  #   linux_admin_password (secret)
+  #   windows_admin_password (secret)
   - name: azureServiceConnection
     value: azure-spn-connection
   - name: terraformVersion
     value: 1.15.7
+  # Override in Pipelines -> Edit -> Variables if your state resource group differs.
   - name: backend_resource_group_name
-    value: cbpoc-tfstate-rg
+    value: tfstate-rg
   - name: backend_storage_account_name
-    value: cbpoctfstate7a9c0610
+    value: ''
   - name: backend_container_name
     value: tfstate
   - name: backend_key
@@ -95,10 +97,10 @@ jobs:
 
             export TF_VAR_subscription_id="$ARM_SUBSCRIPTION_ID"
 
-            for req in TF_VAR_linux_admin_password TF_VAR_windows_admin_password; do
+            for req in BACKEND_RG BACKEND_SA BACKEND_CONTAINER BACKEND_KEY TF_VAR_linux_admin_password TF_VAR_windows_admin_password; do
               val="${!req:-}"
               if [ -z "$val" ] || [[ "$val" == '$('*')' ]]; then
-                echo "Missing required secret pipeline variable: ${req#TF_VAR_}" >&2
+                echo "Missing required pipeline variable: ${req}" >&2
                 exit 1
               fi
             done
