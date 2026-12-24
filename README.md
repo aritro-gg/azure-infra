@@ -50,5 +50,5 @@ Naming uses `${var.workload}-${var.environment}` (defaults: `core-shared`), tags
 On every run, the pipeline:
 1. Installs Terraform `1.15.7` (SHA256-verified).
 2. Authenticates via `AzureCLI@2` (`addSpnToEnvironment: true`, `use_cli = false`) — supports both OIDC and client secret SPNs.
-3. Runs `terraform fmt -check -recursive`, `terraform init` (remote state key `azure-infra/terraform.tfstate`), `terraform validate`, and `terraform plan`.
+3. Runs `terraform fmt -check -recursive`, `terraform init` (remote state key `core-shared/terraform.tfstate`), `terraform validate`, and `terraform plan`.
 4. Applies automatically on `main` (skipped on PRs) when `runApply` is `true`, then cleans up `tfplan`.

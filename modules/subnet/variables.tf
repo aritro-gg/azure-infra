@@ -18,6 +18,12 @@ variable "address_prefixes" {
   type        = list(string)
 }
 
+variable "associate_nsg" {
+  description = "Whether to associate the provided NSG with the subnet."
+  type        = bool
+  default     = false
+}
+
 variable "nsg_id" {
   description = "Optional network security group ID."
   type        = string

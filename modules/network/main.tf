@@ -33,6 +33,7 @@ module "subnet" {
   resource_group_name  = module.resource_group.name
   virtual_network_name = module.vnet.name
   address_prefixes     = [var.subnet_address_prefix]
+  associate_nsg        = true
   nsg_id               = module.nsg.id
 }
 
