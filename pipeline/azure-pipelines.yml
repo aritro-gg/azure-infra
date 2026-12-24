@@ -61,13 +61,14 @@ stages:
           - bash: |
               set -euo pipefail
               TF_VERSION="$(terraformVersion)"
+              ZIP_NAME="terraform_${TF_VERSION}_linux_amd64.zip"
               BIN_DIR="$(Agent.TempDirectory)/bin"
               TMP_DIR="$(Agent.TempDirectory)/tf-install"
               mkdir -p "$BIN_DIR" "$TMP_DIR"
-              curl -fsSL "https://releases.hashicorp.com/terraform/${TF_VERSION}/terraform_${TF_VERSION}_linux_amd64.zip" -o "$TMP_DIR/terraform.zip"
+              curl -fsSL "https://releases.hashicorp.com/terraform/${TF_VERSION}/${ZIP_NAME}" -o "$TMP_DIR/${ZIP_NAME}"
               curl -fsSL "https://releases.hashicorp.com/terraform/${TF_VERSION}/terraform_${TF_VERSION}_SHA256SUMS" -o "$TMP_DIR/SHA256SUMS"
-              (cd "$TMP_DIR" && grep "terraform_${TF_VERSION}_linux_amd64.zip" SHA256SUMS | sha256sum -c -)
-              unzip -o "$TMP_DIR/terraform.zip" -d "$BIN_DIR"
+              (cd "$TMP_DIR" && grep " ${ZIP_NAME}$" SHA256SUMS | sha256sum -c -)
+              unzip -o "$TMP_DIR/${ZIP_NAME}" -d "$BIN_DIR"
               rm -rf "$TMP_DIR"
               chmod +x "$BIN_DIR/terraform"
               echo "##vso[task.prependpath]$BIN_DIR"
@@ -94,13 +95,14 @@ stages:
           - bash: |
               set -euo pipefail
               TF_VERSION="$(terraformVersion)"
+              ZIP_NAME="terraform_${TF_VERSION}_linux_amd64.zip"
               BIN_DIR="$(Agent.TempDirectory)/bin"
               TMP_DIR="$(Agent.TempDirectory)/tf-install"
               mkdir -p "$BIN_DIR" "$TMP_DIR"
-              curl -fsSL "https://releases.hashicorp.com/terraform/${TF_VERSION}/terraform_${TF_VERSION}_linux_amd64.zip" -o "$TMP_DIR/terraform.zip"
+              curl -fsSL "https://releases.hashicorp.com/terraform/${TF_VERSION}/${ZIP_NAME}" -o "$TMP_DIR/${ZIP_NAME}"
               curl -fsSL "https://releases.hashicorp.com/terraform/${TF_VERSION}/terraform_${TF_VERSION}_SHA256SUMS" -o "$TMP_DIR/SHA256SUMS"
-              (cd "$TMP_DIR" && grep "terraform_${TF_VERSION}_linux_amd64.zip" SHA256SUMS | sha256sum -c -)
-              unzip -o "$TMP_DIR/terraform.zip" -d "$BIN_DIR"
+              (cd "$TMP_DIR" && grep " ${ZIP_NAME}$" SHA256SUMS | sha256sum -c -)
+              unzip -o "$TMP_DIR/${ZIP_NAME}" -d "$BIN_DIR"
               rm -rf "$TMP_DIR"
               chmod +x "$BIN_DIR/terraform"
               echo "##vso[task.prependpath]$BIN_DIR"
@@ -209,13 +211,14 @@ stages:
                 - bash: |
                     set -euo pipefail
                     TF_VERSION="$(terraformVersion)"
+                    ZIP_NAME="terraform_${TF_VERSION}_linux_amd64.zip"
                     BIN_DIR="$(Agent.TempDirectory)/bin"
                     TMP_DIR="$(Agent.TempDirectory)/tf-install"
                     mkdir -p "$BIN_DIR" "$TMP_DIR"
-                    curl -fsSL "https://releases.hashicorp.com/terraform/${TF_VERSION}/terraform_${TF_VERSION}_linux_amd64.zip" -o "$TMP_DIR/terraform.zip"
+                    curl -fsSL "https://releases.hashicorp.com/terraform/${TF_VERSION}/${ZIP_NAME}" -o "$TMP_DIR/${ZIP_NAME}"
                     curl -fsSL "https://releases.hashicorp.com/terraform/${TF_VERSION}/terraform_${TF_VERSION}_SHA256SUMS" -o "$TMP_DIR/SHA256SUMS"
-                    (cd "$TMP_DIR" && grep "terraform_${TF_VERSION}_linux_amd64.zip" SHA256SUMS | sha256sum -c -)
-                    unzip -o "$TMP_DIR/terraform.zip" -d "$BIN_DIR"
+                    (cd "$TMP_DIR" && grep " ${ZIP_NAME}$" SHA256SUMS | sha256sum -c -)
+                    unzip -o "$TMP_DIR/${ZIP_NAME}" -d "$BIN_DIR"
                     rm -rf "$TMP_DIR"
                     chmod +x "$BIN_DIR/terraform"
                     echo "##vso[task.prependpath]$BIN_DIR"
