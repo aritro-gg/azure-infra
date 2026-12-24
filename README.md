@@ -51,8 +51,8 @@ terraform init -migrate-state `
   -backend-config="use_azuread_auth=true"
 ```
 
-### 3. Create the variable group `terraform-vars`
-In Azure DevOps: **Pipelines → Library → + Variable group**, name it `terraform-vars`, and add:
+### 3. Add the required pipeline variables
+In Azure DevOps, open your pipeline → **Edit → Variables** and add these variables (or put them in a **Pipelines → Library → Variable group** named `terraform-vars` and uncomment `- group: terraform-vars` in `pipeline/azure-pipelines.yml`):
 
 | Variable | Secret | Notes |
 | --- | --- | --- |
@@ -71,7 +71,7 @@ In Azure DevOps: **Pipelines → Library → + Variable group**, name it `terraf
 ### 4. Create the Environment and Pipeline
 1. In **Pipelines → Environments**, create an environment named `test` (matching `environmentName` in `pipeline/azure-pipelines.yml`). Add **Approvals and checks** if you want manual approval before `Apply`.
 2. In **Pipelines → New pipeline**, choose **Azure Repos Git**, select `azure-infra`, choose **Existing Azure Pipelines YAML file**, and select `/pipeline/azure-pipelines.yml`.
-3. Authorize the pipeline to access the `azure-spn-connection` service connection and `terraform-vars` variable group when prompted on the first run.
+3. Authorize the pipeline to access the `azure-spn-connection` service connection when prompted on the first run.
 
 ## Pipeline stages
 

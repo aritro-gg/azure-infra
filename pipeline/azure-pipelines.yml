@@ -24,7 +24,9 @@ pool:
   vmImage: ubuntu-latest
 
 variables:
-  - group: terraform-vars
+  # Add the required variables in Pipelines -> Edit -> Variables
+  # (or uncomment the line below after creating/authorizing the variable group in Pipelines -> Library).
+  # - group: terraform-vars
   - name: azureServiceConnection
     value: azure-spn-connection
   - name: environmentName
