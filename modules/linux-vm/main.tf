@@ -1,5 +1,9 @@
+locals {
+  data_disks = { for index, size in var.data_disk_sizes_gb : tostring(index) => size }
+}
+
 resource "azurerm_network_interface" "this" {
-  name                = local.nic_name
+  name                = "${var.name}-nic"
   location            = var.location
   resource_group_name = var.resource_group_name
   tags                = var.tags

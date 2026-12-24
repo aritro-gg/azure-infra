@@ -5,7 +5,7 @@ resource "azurerm_network_security_group" "this" {
   tags                = var.tags
 
   dynamic "security_rule" {
-    for_each = local.rules_by_name
+    for_each = { for rule in var.rules : rule.name => rule }
 
     content {
       name                       = security_rule.value.name

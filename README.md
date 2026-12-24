@@ -32,10 +32,10 @@ In Azure DevOps: **Project settings → Service connections → New service conn
   - **Contributor** (or least-privilege equivalent) on the target subscription or resource group.
   - **Storage Blob Data Contributor** on the Terraform remote state storage account/container only if you switch `backendUseAzureAdAuth` to `'true'` (by default it is `'false'`, which uses the storage account key via **Contributor**).
 
-The pipeline uses `AzureCLI@2` with `addSpnToEnvironment: true` and keeps `use_cli = false` in [`provider.tf`](./provider.tf). It automatically handles both OIDC tokens (Workload Identity Federation) and client secrets.
+The pipeline uses `AzureCLI@2` with `addSpnToEnvironment: true` and keeps `use_cli = false` in [`versions.tf`](./versions.tf). It automatically handles both OIDC tokens (Workload Identity Federation) and client secrets.
 
 ### 2. Create the remote state backend
-[`backend.tf`](./backend.tf) uses the `azurerm` backend with configuration supplied at `terraform init` time. Create an Azure Storage account and private container (for example, `tfstate`), with blob versioning enabled.
+[`versions.tf`](./versions.tf) configures the `azurerm` backend with values supplied at `terraform init` time. Create an Azure Storage account and private container (for example, `tfstate`), with blob versioning enabled.
 
 If you already have a local `terraform.tfstate` from earlier runs, migrate it once before running the pipeline so Terraform does not try to recreate existing resources:
 
