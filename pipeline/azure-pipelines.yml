@@ -24,8 +24,9 @@ pool:
   vmImage: ubuntu-latest
 
 variables:
-  # Add the required variables in Pipelines -> Edit -> Variables
-  # (or uncomment the line below after creating/authorizing the variable group in Pipelines -> Library).
+  # Set linux_admin_password and windows_admin_password (secret) once in
+  # Pipelines -> Edit -> Variables (never commit passwords to Git).
+  # Or store them in a Library variable group named terraform-vars and uncomment:
   # - group: terraform-vars
   - name: azureServiceConnection
     value: azure-spn-connection
@@ -33,6 +34,14 @@ variables:
     value: test
   - name: terraformVersion
     value: 1.15.7
+  - name: backend_resource_group_name
+    value: cbpoc-tfstate-rg
+  - name: backend_storage_account_name
+    value: cbpoctfstate7a9c0610
+  - name: backend_container_name
+    value: tfstate
+  - name: backend_key
+    value: azure-infra/terraform.tfstate
   - name: backendUseAzureAdAuth
     value: 'true'
   - name: TF_IN_AUTOMATION

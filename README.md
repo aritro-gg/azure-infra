@@ -51,8 +51,10 @@ terraform init -migrate-state `
   -backend-config="use_azuread_auth=true"
 ```
 
-### 3. Add the required pipeline variables
-In Azure DevOps, open your pipeline → **Edit → Variables** and add these variables (or put them in a **Pipelines → Library → Variable group** named `terraform-vars` and uncomment `- group: terraform-vars` in `pipeline/azure-pipelines.yml`):
+### 3. Add the 2 secret VM passwords (one-time)
+The non-secret backend defaults (`cbpoc-tfstate-rg`, `cbpoctfstate7a9c0610`, `tfstate`, `azure-infra/terraform.tfstate`) are already set in `pipeline/azure-pipelines.yml`.
+
+In Azure DevOps, open your pipeline → **Edit → Variables** and add these once (or put them in a **Pipelines → Library → Variable group** named `terraform-vars` and uncomment `- group: terraform-vars` in `pipeline/azure-pipelines.yml`):
 
 | Variable | Secret | Notes |
 | --- | --- | --- |
