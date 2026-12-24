@@ -1,0 +1,249 @@
+trigger:
+  branches:
+    include:
+      - main
+  paths:
+    exclude:
+      - README.md
+
+pr:
+  branches:
+    include:
+      - main
+  paths:
+    exclude:
+      - README.md
+
+parameters:
+  - name: runApply
+    displayName: Run Terraform Apply (main branch only)
+    type: boolean
+    default: true
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  - group: terraform-vars
+  - name: azureServiceConnection
+    value: azure-spn-connection
+  - name: environmentName
+    value: test
+  - name: terraformVersion
+    value: 1.15.7
+  - name: backendUseAzureAdAuth
+    value: 'true'
+  - name: TF_IN_AUTOMATION
+    value: 'true'
+  - name: TF_INPUT
+    value: '0'
+
+stages:
+  - stage: Validate
+    displayName: Validate
+    jobs:
+      - job: TerraformValidate
+        displayName: Format and Validate
+        steps:
+          - checkout: self
+
+          - bash: |
+              set -euo pipefail
+              TF_VERSION="$(terraformVersion)"
+              BIN_DIR="$(Agent.TempDirectory)/bin"
+              TMP_DIR="$(Agent.TempDirectory)/tf-install"
+              mkdir -p "$BIN_DIR" "$TMP_DIR"
+              curl -fsSL "https://releases.hashicorp.com/terraform/${TF_VERSION}/terraform_${TF_VERSION}_linux_amd64.zip" -o "$TMP_DIR/terraform.zip"
+              curl -fsSL "https://releases.hashicorp.com/terraform/${TF_VERSION}/terraform_${TF_VERSION}_SHA256SUMS" -o "$TMP_DIR/SHA256SUMS"
+              (cd "$TMP_DIR" && grep "terraform_${TF_VERSION}_linux_amd64.zip" SHA256SUMS | sha256sum -c -)
+              unzip -o "$TMP_DIR/terraform.zip" -d "$BIN_DIR"
+              rm -rf "$TMP_DIR"
+              chmod +x "$BIN_DIR/terraform"
+              echo "##vso[task.prependpath]$BIN_DIR"
+              "$BIN_DIR/terraform" version
+            displayName: Install Terraform
+
+          - bash: |
+              set -euo pipefail
+              terraform fmt -check -recursive
+              terraform init -backend=false -input=false
+              terraform validate
+            displayName: Terraform fmt and validate
+
+  - stage: Plan
+    displayName: Plan
+    dependsOn: Validate
+    condition: succeeded()
+    jobs:
+      - job: TerraformPlan
+        displayName: Terraform Plan
+        steps:
+          - checkout: self
+
+          - bash: |
+              set -euo pipefail
+              TF_VERSION="$(terraformVersion)"
+              BIN_DIR="$(Agent.TempDirectory)/bin"
+              TMP_DIR="$(Agent.TempDirectory)/tf-install"
+              mkdir -p "$BIN_DIR" "$TMP_DIR"
+              curl -fsSL "https://releases.hashicorp.com/terraform/${TF_VERSION}/terraform_${TF_VERSION}_linux_amd64.zip" -o "$TMP_DIR/terraform.zip"
+              curl -fsSL "https://releases.hashicorp.com/terraform/${TF_VERSION}/terraform_${TF_VERSION}_SHA256SUMS" -o "$TMP_DIR/SHA256SUMS"
+              (cd "$TMP_DIR" && grep "terraform_${TF_VERSION}_linux_amd64.zip" SHA256SUMS | sha256sum -c -)
+              unzip -o "$TMP_DIR/terraform.zip" -d "$BIN_DIR"
+              rm -rf "$TMP_DIR"
+              chmod +x "$BIN_DIR/terraform"
+              echo "##vso[task.prependpath]$BIN_DIR"
+              "$BIN_DIR/terraform" version
+            displayName: Install Terraform
+
+          - task: AzureCLI@2
+            displayName: Terraform Init and Plan (SPN)
+            inputs:
+              azureSubscription: $(azureServiceConnection)
+              scriptType: bash
+              scriptLocation: inlineScript
+              addSpnToEnvironment: true
+              inlineScript: |
+                set -euo pipefail
+
+                export ARM_CLIENT_ID="$servicePrincipalId"
+                export ARM_TENANT_ID="$tenantId"
+                export ARM_SUBSCRIPTION_ID="$(az account show --query id -o tsv)"
+                export ARM_USE_CLI="false"
+
+                if [ -n "${idToken:-}" ]; then
+                  export ARM_USE_OIDC="true"
+                  export ARM_OIDC_TOKEN="$idToken"
+                else
+                  export ARM_CLIENT_SECRET="$servicePrincipalKey"
+                fi
+
+                export_optional() {
+                  local var_name="$1"
+                  local val="${2:-}"
+                  if [ -n "$val" ] && [[ "$val" != '$('*')' ]]; then
+                    export "$var_name=$val"
+                  fi
+                }
+
+                # Fallback to the service connection's subscription ID when subscription_id is not overridden.
+                if [ -n "${INPUT_SUBSCRIPTION_ID:-}" ] && [[ "${INPUT_SUBSCRIPTION_ID}" != '$('*')' ]]; then
+                  export TF_VAR_subscription_id="$INPUT_SUBSCRIPTION_ID"
+                else
+                  export TF_VAR_subscription_id="$ARM_SUBSCRIPTION_ID"
+                fi
+
+                export_optional TF_VAR_location "${INPUT_LOCATION:-}"
+                export_optional TF_VAR_prefix "${INPUT_PREFIX:-}"
+                export_optional TF_VAR_admin_source_cidr "${INPUT_ADMIN_SOURCE_CIDR:-}"
+                export_optional TF_VAR_storage_account_name "${INPUT_STORAGE_ACCOUNT_NAME:-}"
+
+                for req in BACKEND_RG BACKEND_SA BACKEND_CONTAINER BACKEND_KEY TF_VAR_linux_admin_password TF_VAR_windows_admin_password; do
+                  val="${!req:-}"
+                  if [ -z "$val" ] || [[ "$val" == '$('*')' ]]; then
+                    echo "Missing required pipeline variable for $req" >&2
+                    exit 1
+                  fi
+                done
+
+                terraform init -input=false \
+                  -backend-config="resource_group_name=${BACKEND_RG}" \
+                  -backend-config="storage_account_name=${BACKEND_SA}" \
+                  -backend-config="container_name=${BACKEND_CONTAINER}" \
+                  -backend-config="key=${BACKEND_KEY}" \
+                  -backend-config="use_azuread_auth=${BACKEND_USE_AZUREAD_AUTH}"
+
+                terraform plan -input=false -out="$(Build.ArtifactStagingDirectory)/tfplan"
+            env:
+              BACKEND_RG: $(backend_resource_group_name)
+              BACKEND_SA: $(backend_storage_account_name)
+              BACKEND_CONTAINER: $(backend_container_name)
+              BACKEND_KEY: $(backend_key)
+              BACKEND_USE_AZUREAD_AUTH: $(backendUseAzureAdAuth)
+              INPUT_SUBSCRIPTION_ID: $(subscription_id)
+              INPUT_LOCATION: $(location)
+              INPUT_PREFIX: $(prefix)
+              INPUT_ADMIN_SOURCE_CIDR: $(admin_source_cidr)
+              INPUT_STORAGE_ACCOUNT_NAME: $(storage_account_name)
+              TF_VAR_linux_admin_password: $(linux_admin_password)
+              TF_VAR_windows_admin_password: $(windows_admin_password)
+
+          - task: PublishPipelineArtifact@1
+            displayName: Publish Terraform Plan
+            inputs:
+              targetPath: $(Build.ArtifactStagingDirectory)/tfplan
+              artifact: tfplan
+
+  - stage: Apply
+    displayName: Apply
+    dependsOn: Plan
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/main'), ne(variables['Build.Reason'], 'PullRequest'), eq('${{ parameters.runApply }}', 'true'))
+    jobs:
+      - deployment: TerraformApply
+        displayName: Terraform Apply
+        environment: $(environmentName)
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - checkout: self
+
+                - task: DownloadPipelineArtifact@2
+                  displayName: Download Terraform Plan
+                  inputs:
+                    buildType: current
+                    artifactName: tfplan
+                    targetPath: $(System.DefaultWorkingDirectory)
+
+                - bash: |
+                    set -euo pipefail
+                    TF_VERSION="$(terraformVersion)"
+                    BIN_DIR="$(Agent.TempDirectory)/bin"
+                    TMP_DIR="$(Agent.TempDirectory)/tf-install"
+                    mkdir -p "$BIN_DIR" "$TMP_DIR"
+                    curl -fsSL "https://releases.hashicorp.com/terraform/${TF_VERSION}/terraform_${TF_VERSION}_linux_amd64.zip" -o "$TMP_DIR/terraform.zip"
+                    curl -fsSL "https://releases.hashicorp.com/terraform/${TF_VERSION}/terraform_${TF_VERSION}_SHA256SUMS" -o "$TMP_DIR/SHA256SUMS"
+                    (cd "$TMP_DIR" && grep "terraform_${TF_VERSION}_linux_amd64.zip" SHA256SUMS | sha256sum -c -)
+                    unzip -o "$TMP_DIR/terraform.zip" -d "$BIN_DIR"
+                    rm -rf "$TMP_DIR"
+                    chmod +x "$BIN_DIR/terraform"
+                    echo "##vso[task.prependpath]$BIN_DIR"
+                    "$BIN_DIR/terraform" version
+                  displayName: Install Terraform
+
+                - task: AzureCLI@2
+                  displayName: Terraform Init and Apply (SPN)
+                  inputs:
+                    azureSubscription: $(azureServiceConnection)
+                    scriptType: bash
+                    scriptLocation: inlineScript
+                    addSpnToEnvironment: true
+                    inlineScript: |
+                      set -euo pipefail
+
+                      export ARM_CLIENT_ID="$servicePrincipalId"
+                      export ARM_TENANT_ID="$tenantId"
+                      export ARM_SUBSCRIPTION_ID="$(az account show --query id -o tsv)"
+                      export ARM_USE_CLI="false"
+
+                      if [ -n "${idToken:-}" ]; then
+                        export ARM_USE_OIDC="true"
+                        export ARM_OIDC_TOKEN="$idToken"
+                      else
+                        export ARM_CLIENT_SECRET="$servicePrincipalKey"
+                      fi
+
+                      terraform init -input=false \
+                        -backend-config="resource_group_name=${BACKEND_RG}" \
+                        -backend-config="storage_account_name=${BACKEND_SA}" \
+                        -backend-config="container_name=${BACKEND_CONTAINER}" \
+                        -backend-config="key=${BACKEND_KEY}" \
+                        -backend-config="use_azuread_auth=${BACKEND_USE_AZUREAD_AUTH}"
+
+                      terraform apply -input=false -auto-approve tfplan
+                  env:
+                    BACKEND_RG: $(backend_resource_group_name)
+                    BACKEND_SA: $(backend_storage_account_name)
+                    BACKEND_CONTAINER: $(backend_container_name)
+                    BACKEND_KEY: $(backend_key)
+                    BACKEND_USE_AZUREAD_AUTH: $(backendUseAzureAdAuth)

@@ -1,14 +1,10 @@
 # Azure infrastructure (Terraform)
 
-The repository root is the Terraform root module. Running
-`.\terraform-test.ps1 plan` or `.\terraform-test.ps1 apply` loads and deploys
-the modules wired in [`main.tf`](./main.tf). The configuration currently
-invokes every module under `modules/`.
+The repository root is the Terraform root module. Running [`azure-pipelines.yml`](./azure-pipelines.yml) in Azure DevOps validates, plans, and applies the modules wired in [`main.tf`](./main.tf) using a Service Principal (SPN) service connection.
 
 ## What gets deployed
 
-With the defaults (`prefix = "cbpoc"`, `location = "centralindia"`), an apply
-manages these resources:
+With the defaults (`prefix = "cbpoc"`, `location = "centralindia"`), an apply manages these resources:
 
 | Resource | Default name / configuration |
 | --- | --- |
@@ -20,74 +16,71 @@ manages these resources:
 | Public IP | Static Standard IP `cbpoc-pip-linux`, attached to the Linux VM |
 | Linux VM and NIC | `cbpoc-linux`, `Standard_B2as_v2`, Ubuntu 22.04 LTS Gen2, 30 GiB Standard_LRS OS disk |
 | Windows VM and NIC | `cbpoc-win`, `Standard_B2as_v2`, Windows Server 2022 Azure Edition, 128 GiB Standard_LRS OS disk |
-| Storage account | Standard, LRS, TLS 1.2 minimum, private nested items; its name is derived from the prefix and subscription ID |
+| Storage account | Standard, LRS, TLS 1.2 minimum, private nested items; name derived from prefix and subscription ID unless overridden |
 
-The storage module creates only the account by default; optional private blob
-containers can be configured with `storage_containers`. The Windows VM has no
-public IP. The Linux VM accepts password-based SSH login, and its public IP is
-protected by the NSG. The default `admin_source_cidr` is `127.0.0.1/32`, so
-replace it with your trusted public IP/CIDR in `terraform.tfvars` if you need
-remote SSH access. Do not use `0.0.0.0/0` for SSH.
+The default `admin_source_cidr` is `127.0.0.1/32`. Replace it with your trusted public IP/CIDR when you need SSH access—do not use `0.0.0.0/0`.
 
-The validated plan against the current state creates only the two VMs. Their
-NICs, public IP, storage account, resource group, and network resources are
-already present; the plan changes or destroys none of them.
+Both VMs, the public IP, and storage incur Azure charges. VM administrator passwords are sensitive but are stored inside Terraform state; protect the state storage account with RBAC and versioning.
 
-Both VMs, the public IP, and storage incur Azure charges. VM availability,
-quota, and the subscription's policies can also affect deployment. The VM
-administrator passwords are sensitive but are still stored in Terraform
-state; protect and back up the state securely.
+## Azure DevOps setup (SPN-based)
 
-## Configure and deploy
+### 1. Create a Service Principal service connection
+In Azure DevOps: **Project settings → Service connections → New service connection → Azure Resource Manager**.
+- Choose **Workload identity federation** (recommended, no expiring client secret) or **Service principal (manual/automatic)** with a client secret.
+- Name it `azure-spn-connection` (or update `azureServiceConnection` in `azure-pipelines.yml`).
+- Grant the SPN:
+  - **Contributor** (or least-privilege equivalent) on the target subscription or resource group.
+  - **Storage Blob Data Contributor** on the Terraform remote state storage account/container (required when `backendUseAzureAdAuth` is `'true'`).
 
-1. Copy `terraform.tfvars.example` to `terraform.tfvars` in the repository
-   root. Set `subscription_id`. The example's loopback-only
-   `admin_source_cidr` is safe but won't allow remote SSH; replace it with your
-   trusted public IP/CIDR if needed. If the generated storage account name is
-   already taken, set a globally unique `storage_account_name` (3-24 lowercase
-   letters or digits).
-2. Set up the Terraform service principal once with
-   `.\setup-terraform-sp-auth.ps1`. It must have permission to manage these
-   resources, including permission to create the resource group at the
-   subscription scope.
-3. If PowerShell blocks scripts because of its execution policy, allow them
-   for the current terminal session only:
+The pipeline uses `AzureCLI@2` with `addSpnToEnvironment: true` and keeps `use_cli = false` in [`provider.tf`](./provider.tf). It automatically handles both OIDC tokens (Workload Identity Federation) and client secrets.
 
-   ```powershell
-   Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
-   ```
+### 2. Create the remote state backend
+[`backend.tf`](./backend.tf) uses the `azurerm` backend with configuration supplied at `terraform init` time. Create an Azure Storage account and private container (for example, `tfstate`), with blob versioning enabled.
 
-   Then run these commands from the repository root:
+If you already have a local `terraform.tfstate` from earlier runs, migrate it once before running the pipeline so Terraform does not try to recreate existing resources:
 
-   ```powershell
-   .\terraform-test.ps1 init
-   .\terraform-test.ps1 plan
-   .\terraform-test.ps1 apply
-   ```
+```powershell
+$env:ARM_USE_CLI = "false"
+# Set ARM_CLIENT_ID, ARM_CLIENT_SECRET, ARM_TENANT_ID, ARM_SUBSCRIPTION_ID for your SPN
 
-   For `plan` and `apply`, the wrapper securely prompts for Linux and Windows
-   VM administrator passwords if `TF_VAR_linux_admin_password` or
-   `TF_VAR_windows_admin_password` are not already set. Each password must be
-   at least 12 characters and include at least three character types. The
-   wrapper clears these environment variables after Terraform exits. You can
-   also set either variable yourself for non-interactive use.
+terraform init -migrate-state `
+  -backend-config="resource_group_name=<state-rg>" `
+  -backend-config="storage_account_name=<state-storage-account>" `
+  -backend-config="container_name=tfstate" `
+  -backend-config="key=azure-infra/terraform.tfstate" `
+  -backend-config="use_azuread_auth=true"
+```
 
-The local backend stores state in the repository-root `terraform.tfstate`.
-The original state was migrated there from the old environment folder, and
-its existing network resource addresses were moved into their module
-addresses without recreating them. The environment-specific Terraform
-configuration has been removed.
+### 3. Create the variable group `terraform-vars`
+In Azure DevOps: **Pipelines → Library → + Variable group**, name it `terraform-vars`, and add:
 
-The wrapper authenticates Terraform as a dedicated service principal, not
-your personal Azure CLI user. It decrypts the secret stored with Windows
-DPAPI for the duration of a Terraform command and clears the process
-environment afterward. The credentials are user- and machine-specific. For
-initial setup or credential rotation, enter the service principal's
-application/client ID, directory/tenant ID, and client secret when prompted
-by `.\setup-terraform-sp-auth.ps1`. The tenant ID is not the subscription ID.
+| Variable | Secret | Notes |
+| --- | --- | --- |
+| `backend_resource_group_name` | No | Resource group hosting the Terraform state storage account |
+| `backend_storage_account_name` | No | Storage account name for remote state |
+| `backend_container_name` | No | Blob container name (e.g. `tfstate`) |
+| `backend_key` | No | Blob path (e.g. `azure-infra/terraform.tfstate`) |
+| `linux_admin_password` | **Yes** | Min 12 chars, 3+ character types |
+| `windows_admin_password` | **Yes** | Min 12 chars, 3+ character types |
+| `subscription_id` | No | Optional; defaults to the service connection's subscription |
+| `admin_source_cidr` | No | Optional; defaults to `127.0.0.1/32` |
+| `location` | No | Optional; defaults to `centralindia` |
+| `prefix` | No | Optional; defaults to `cbpoc` |
+| `storage_account_name` | No | Optional; leave unset to derive from prefix and subscription ID |
 
-The Terraform provider is configured not to use Azure CLI authentication.
-`.\login-spn.ps1` remains available for a separate interactive Azure CLI
-login. The `IAC_PRINCIPAL_IDS` setting used by the drift-monitoring app expects
-the service principal's object ID; Terraform authentication uses its
-application/client ID.
+### 4. Create the Environment and Pipeline
+1. In **Pipelines → Environments**, create an environment named `test` (matching `environmentName` in `azure-pipelines.yml`). Add **Approvals and checks** if you want manual approval before `Apply`.
+2. In **Pipelines → New pipeline**, choose **Azure Repos Git**, select `azure-infra`, choose **Existing Azure Pipelines YAML file**, and select `/azure-pipelines.yml`.
+3. Authorize the pipeline to access the `azure-spn-connection` service connection and `terraform-vars` variable group when prompted on the first run.
+
+## Pipeline stages
+
+1. **Validate** — checks formatting (`terraform fmt -check -recursive`), runs `terraform init -backend=false`, and runs `terraform validate`.
+2. **Plan** — authenticates with the SPN service connection, initializes the remote `azurerm` backend, generates `tfplan`, and publishes it as a pipeline artifact.
+3. **Apply** — runs only on `main` (skipped on PRs) when `runApply` is `true`, behind the `test` environment. Downloads and applies the exact `tfplan` from the `Plan` stage.
+
+> **Security note:** Published `tfplan` artifacts can contain sensitive variable values (such as VM passwords). Restrict pipeline/artifact permissions and configure short artifact retention in Azure DevOps project settings.
+
+## Local usage
+
+To run Terraform locally with an SPN, export `ARM_CLIENT_ID`, `ARM_CLIENT_SECRET`, `ARM_TENANT_ID`, `ARM_SUBSCRIPTION_ID`, `ARM_USE_CLI=false`, `TF_VAR_linux_admin_password`, and `TF_VAR_windows_admin_password`, then run standard `terraform init` / `plan` / `apply` commands.

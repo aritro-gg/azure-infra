@@ -38,7 +38,7 @@ variable "admin_username" {
 }
 
 variable "linux_admin_password" {
-  description = "Linux VM administrator password; provided securely by terraform-test.ps1 or TF_VAR_linux_admin_password."
+  description = "Linux VM administrator password; provide via TF_VAR_linux_admin_password (pipeline secret variable)."
   type        = string
   sensitive   = true
 
@@ -77,7 +77,7 @@ variable "windows_admin_username" {
 }
 
 variable "windows_admin_password" {
-  description = "Windows VM administrator password; provided securely by terraform-test.ps1 or TF_VAR_windows_admin_password."
+  description = "Windows VM administrator password; provide via TF_VAR_windows_admin_password (pipeline secret variable)."
   type        = string
   sensitive   = true
 
