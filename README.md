@@ -70,18 +70,18 @@ In Azure DevOps, open your pipeline → **Edit → Variables** and add these onc
 | `prefix` | No | Optional; defaults to `cbpoc` |
 | `storage_account_name` | No | Optional; leave unset to derive from prefix and subscription ID |
 
-### 4. Create the Environment and Pipeline
-1. In **Pipelines → Environments**, create an environment named `test` (matching `environmentName` in `pipeline/azure-pipelines.yml`). Add **Approvals and checks** if you want manual approval before `Apply`.
-2. In **Pipelines → New pipeline**, choose **Azure Repos Git**, select `azure-infra`, choose **Existing Azure Pipelines YAML file**, and select `/pipeline/azure-pipelines.yml`.
-3. Authorize the pipeline to access the `azure-spn-connection` service connection when prompted on the first run.
+### 4. Create the Pipeline
+1. In **Pipelines → New pipeline**, choose **Azure Repos Git**, select `azure-infra`, choose **Existing Azure Pipelines YAML file**, and select `/pipeline/azure-pipelines.yml`.
+2. Click the dropdown on **Run** → **Save**, add the 2 secret passwords via **Edit → Variables**, and then click **Run pipeline**.
+3. Authorize the pipeline to access `azure-spn-connection` when prompted on the first run.
 
-## Pipeline stages
+## Pipeline flow
 
-1. **Validate** — checks formatting (`terraform fmt -check -recursive`), runs `terraform init -backend=false`, and runs `terraform validate`.
-2. **Plan** — authenticates with the SPN service connection, initializes the remote `azurerm` backend, generates `tfplan`, and publishes it as a pipeline artifact.
-3. **Apply** — runs only on `main` (skipped on PRs) when `runApply` is `true`, behind the `test` environment. Downloads and applies the exact `tfplan` from the `Plan` stage.
-
-> **Security note:** Published `tfplan` artifacts can contain sensitive variable values (such as VM passwords). Restrict pipeline/artifact permissions and configure short artifact retention in Azure DevOps project settings.
+The pipeline runs as a single job on `ubuntu-latest`:
+1. Installs Terraform `1.15.7` (SHA256-verified).
+2. Authenticates with the `azure-spn-connection` SPN service connection (OIDC or client secret, `use_cli = false`).
+3. Runs `terraform fmt -check -recursive`, `terraform init` (remote `azurerm` backend), `terraform validate`, and `terraform plan`.
+4. Runs `terraform apply` automatically only on `main` (skipped on PRs) when `runApply` is `true`, then deletes the local `tfplan` file.
 
 ## Local usage
 
