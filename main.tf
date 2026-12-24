@@ -37,7 +37,7 @@ module "nsg" {
     },
     {
       name                       = "deny-vnet-https-inbound"
-      priority                   = 100
+      priority                   = 200
       direction                  = "Inbound"
       access                     = "Deny"
       protocol                   = "Tcp"
