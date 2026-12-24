@@ -30,7 +30,7 @@ In Azure DevOps: **Project settings → Service connections → New service conn
 - Name it `azure-spn-connection` (or update `azureServiceConnection` in `pipeline/azure-pipelines.yml`).
 - Grant the SPN:
   - **Contributor** (or least-privilege equivalent) on the target subscription or resource group.
-  - **Storage Blob Data Contributor** on the Terraform remote state storage account/container (required when `backendUseAzureAdAuth` is `'true'`).
+  - **Storage Blob Data Contributor** on the Terraform remote state storage account/container only if you switch `backendUseAzureAdAuth` to `'true'` (by default it is `'false'`, which uses the storage account key via **Contributor**).
 
 The pipeline uses `AzureCLI@2` with `addSpnToEnvironment: true` and keeps `use_cli = false` in [`provider.tf`](./provider.tf). It automatically handles both OIDC tokens (Workload Identity Federation) and client secrets.
 
@@ -48,7 +48,7 @@ terraform init -migrate-state `
   -backend-config="storage_account_name=<state-storage-account>" `
   -backend-config="container_name=tfstate" `
   -backend-config="key=azure-infra/terraform.tfstate" `
-  -backend-config="use_azuread_auth=true"
+  -backend-config="use_azuread_auth=false"
 ```
 
 ### 3. Add the 2 secret VM passwords (one-time)
