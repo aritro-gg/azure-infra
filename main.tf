@@ -27,7 +27,7 @@ module "nsg" {
   rules = [
     {
       name                       = "allow-admin-ssh"
-      priority                   = 110
+      priority                   = 100
       direction                  = "Inbound"
       access                     = "Allow"
       protocol                   = "Tcp"
