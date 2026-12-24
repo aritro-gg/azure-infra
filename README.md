@@ -1,6 +1,6 @@
 # Azure infrastructure (Terraform)
 
-The repository root is the Terraform root module. Running [`azure-pipelines.yml`](./azure-pipelines.yml) in Azure DevOps validates, plans, and applies the modules wired in [`main.tf`](./main.tf) using a Service Principal (SPN) service connection.
+The repository root is the Terraform root module. Running [`pipeline/azure-pipelines.yml`](./pipeline/azure-pipelines.yml) in Azure DevOps validates, plans, and applies the modules wired in [`main.tf`](./main.tf) using a Service Principal (SPN) service connection.
 
 ## What gets deployed
 
@@ -27,7 +27,7 @@ Both VMs, the public IP, and storage incur Azure charges. VM administrator passw
 ### 1. Create a Service Principal service connection
 In Azure DevOps: **Project settings → Service connections → New service connection → Azure Resource Manager**.
 - Choose **Workload identity federation** (recommended, no expiring client secret) or **Service principal (manual/automatic)** with a client secret.
-- Name it `azure-spn-connection` (or update `azureServiceConnection` in `azure-pipelines.yml`).
+- Name it `azure-spn-connection` (or update `azureServiceConnection` in `pipeline/azure-pipelines.yml`).
 - Grant the SPN:
   - **Contributor** (or least-privilege equivalent) on the target subscription or resource group.
   - **Storage Blob Data Contributor** on the Terraform remote state storage account/container (required when `backendUseAzureAdAuth` is `'true'`).
@@ -69,8 +69,8 @@ In Azure DevOps: **Pipelines → Library → + Variable group**, name it `terraf
 | `storage_account_name` | No | Optional; leave unset to derive from prefix and subscription ID |
 
 ### 4. Create the Environment and Pipeline
-1. In **Pipelines → Environments**, create an environment named `test` (matching `environmentName` in `azure-pipelines.yml`). Add **Approvals and checks** if you want manual approval before `Apply`.
-2. In **Pipelines → New pipeline**, choose **Azure Repos Git**, select `azure-infra`, choose **Existing Azure Pipelines YAML file**, and select `/azure-pipelines.yml`.
+1. In **Pipelines → Environments**, create an environment named `test` (matching `environmentName` in `pipeline/azure-pipelines.yml`). Add **Approvals and checks** if you want manual approval before `Apply`.
+2. In **Pipelines → New pipeline**, choose **Azure Repos Git**, select `azure-infra`, choose **Existing Azure Pipelines YAML file**, and select `/pipeline/azure-pipelines.yml`.
 3. Authorize the pipeline to access the `azure-spn-connection` service connection and `terraform-vars` variable group when prompted on the first run.
 
 ## Pipeline stages
