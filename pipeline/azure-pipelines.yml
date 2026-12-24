@@ -34,7 +34,7 @@ variables:
   - name: backend_resource_group_name
     value: cbpoc-tfstate-rg
   - name: backend_storage_account_name
-    value: cbpoctfstate7a9c0610
+    value: cbpoctfstate
   - name: backend_container_name
     value: tfstate
   - name: backend_key
