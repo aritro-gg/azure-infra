@@ -1,5 +1,5 @@
 locals {
-  prefix = "${var.workload}-${var.environment}"
+  prefix = var.prefix
 
   tags = {
     workload    = var.workload
@@ -45,6 +45,6 @@ locals {
 
   storage_account_name = coalesce(
     var.storage_account_name,
-    "${var.workload}${var.environment}store01"
+    "${var.prefix}store01"
   )
 }

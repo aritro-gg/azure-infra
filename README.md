@@ -30,7 +30,7 @@ azure-infra/
 └── README.md
 ```
 
-Naming uses `${var.workload}-${var.environment}` (defaults: `core-shared`), tags use `workload`, `environment`, `owner`, `cost_center`, and `managed_by = "terraform"`, and all modules under `modules/` are generic and reusable.
+Naming uses `var.prefix` (default: `cbpoc`), tags use `workload`, `environment`, `owner`, `cost_center`, and `managed_by = "terraform"`, and all modules under `modules/` are generic and reusable.
 
 ## Azure DevOps setup (SPN-based)
 

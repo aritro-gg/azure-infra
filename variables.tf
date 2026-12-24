@@ -14,6 +14,17 @@ variable "location" {
   default     = "centralindia"
 }
 
+variable "prefix" {
+  description = "Lowercase alphanumeric naming prefix for all resources and the resource group."
+  type        = string
+  default     = "cbpoc"
+
+  validation {
+    condition     = can(regex("^[a-z0-9]{3,10}$", var.prefix))
+    error_message = "prefix must be 3-10 lowercase letters or numbers."
+  }
+}
+
 variable "workload" {
   description = "Lowercase alphanumeric workload identifier."
   type        = string
@@ -123,7 +134,7 @@ variable "windows_admin_password" {
 }
 
 variable "storage_account_name" {
-  description = "Optional globally unique storage account name. When null, defaults to <workload><environment>store01."
+  description = "Optional globally unique storage account name. When null, defaults to <prefix>store01."
   type        = string
   default     = null
 
