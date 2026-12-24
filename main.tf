@@ -27,7 +27,7 @@ module "compute" {
 }
 
 module "storage" {
-  source = "./modules/storage"
+  source = "./modules/storage-account"
 
   name                = local.storage_account_name
   location            = module.network.location

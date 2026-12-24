@@ -9,7 +9,7 @@ azure-infra/
 ├── modules/
 │   ├── network/                # Composes resource-group, vnet, nsg, subnet, public-ip
 │   ├── compute/                # Composes linux-vm, windows-vm
-│   ├── storage/                # Composes storage-account
+│   ├── storage-account/        # Storage account and private containers
 │   ├── resource-group/         # Reusable leaf modules
 │   ├── vnet/
 │   ├── nsg/
