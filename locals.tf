@@ -45,6 +45,6 @@ locals {
 
   storage_account_name = coalesce(
     var.storage_account_name,
-    "${var.workload}${var.environment}st${substr(sha1(var.subscription_id), 0, 8)}"
+    "${var.workload}${var.environment}store01"
   )
 }

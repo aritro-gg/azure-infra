@@ -123,7 +123,7 @@ variable "windows_admin_password" {
 }
 
 variable "storage_account_name" {
-  description = "Optional globally unique storage account name. When null, a name is derived from workload, environment, and subscription ID."
+  description = "Optional globally unique storage account name. When null, defaults to <workload><environment>store01."
   type        = string
   default     = null
 

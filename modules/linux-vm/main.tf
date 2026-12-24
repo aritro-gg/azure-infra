@@ -29,6 +29,7 @@ resource "azurerm_linux_virtual_machine" "this" {
   admin_password                  = var.admin_password
 
   os_disk {
+    name                 = "${var.name}-osdisk"
     caching              = "ReadWrite"
     storage_account_type = "Standard_LRS"
     disk_size_gb         = var.os_disk_size_gb
