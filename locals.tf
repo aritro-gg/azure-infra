@@ -12,7 +12,7 @@ locals {
   nsg_rules = [
     {
       name                       = "allow-admin-ssh"
-      priority                   = 100
+      priority                   = 101
       direction                  = "Inbound"
       access                     = "Allow"
       protocol                   = "Tcp"
